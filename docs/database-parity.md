@@ -46,3 +46,42 @@ package is unsigned on both architectures, so its local experimental bundle expl
 
 The application remains DbGate CE. UI/API, native database drivers, workspace formats, release
 flavors and FIPS behavior cannot be made identical to CloudBeaver by changing deployment values.
+
+## Mission Inf deployment fit
+
+Compared the confirmed non-CUI Mission Inf checkout at
+[`d4f8eb89`](https://gitlab.sonic.mil/project-blue/defense-unicorns/shipmates/pbme/mission-inf/-/tree/d4f8eb89368cdc47a7f79cf615880dbdbe1dbaf1)
+with this prototype and the DBeaver reference above. This was a source and synthetic render comparison;
+no Terraform state, mission database, or deployment was accessed.
+
+| Deployment requirement | Assessment |
+| --- | --- |
+| Per-application namespace, admin hostname, SSO client/groups, network rules and portal annotations | Synthetic renders match DBeaver's Package CR except the friendly login name. |
+| Shared database credentials | Preserve the separate external-secrets adapter and its `db-credentials` Secret, with `username` and `password` keys, in the application namespace. The local Oracle Secret bridge is only a dev-bundle fixture. |
+| Database writes | Both the shared PostgreSQL definition and the Oracle override set `readOnly: false`; the prototype preserves this setting. |
+| External PostgreSQL RDS | `deploy-dbeaver-config` maps an exact host/port TLS egress rule to `sslmode: verify-full` and defaults an omitted trust flag to Core CA trust. Explicit SSL/trust choices remain unchanged. Direct chart/HCL inputs need explicit TLS settings. |
+| Oracle RDS TCPS | The Oracle override's `oracle_thin`, `protocol: tcps`, port `2484`, service name and UDS trust flag render as a Thin-mode TCPS descriptor with hostname checking and the Core CA bundle. Connection success remains unverified. |
+| Deployment artifact | Mission Inf selects `dbeaver:26.2.3-uds.1-registry1` through the legacy Terraform entry point. This prototype supplies a local `dbgate` upstream artifact and a Next test bundle; it cannot replace that source without deployment integration and inventory review. |
+
+The YAML adapter now handles the shared definition's implicit PostgreSQL TLS requirement. With
+direct HCL/Zarf/Helm inputs, set `USE_UDS_TRUST_BUNDLE: "true"` and
+`configuration.properties.sslmode: verify-full` explicitly, with the endpoint's CA in the Core bundle.
+[pgJDBC defaults to `sslmode=prefer`](https://jdbc.postgresql.org/documentation/use/); the DbGate chart
+requires an explicit TLS setting, which the adapter now supplies from the matching egress rule.
+
+The adapter ignores the shared definition's five older provisioning variables
+(`EXTERNAL_SECRETS_IRSA_ARN`, `EXTERNAL_SECRETS_AWS_REGION`,
+`EXTERNAL_SECRETS_SERVICE_ACCOUNT_NAME`, `RDS_SECRET_NAME`, `DB_SECRET`). Keep secret provisioning in
+the separate external-secrets adapter. The converter handles package variables, not Terraform or
+chart overrides; preserve portal annotations through the chart values interface during integration.
+
+The existing dev bundle remains the DBeaver baseline: in-cluster PostgreSQL 16 and Oracle Free 23
+on plain TCP port 1521. It does not establish Oracle RDS 19 / TCPS 2484 compatibility or PostgreSQL
+RDS TLS connectivity. The next functional check is an approved non-CUI RDS-equivalent test using
+these settings. The reviewed staging manifests disable DBeaver; this comparison changes no stage
+eligibility or FIPS requirement.
+
+Sources: [shared deployment and portal override](https://gitlab.sonic.mil/project-blue/defense-unicorns/shipmates/pbme/mission-inf/-/blob/d4f8eb89368cdc47a7f79cf615880dbdbe1dbaf1/stacks/defaults/pbme-uds-pkg/dbeaver.yaml),
+[external-secrets adapter](https://gitlab.sonic.mil/project-blue/defense-unicorns/shipmates/pbme/mission-inf/-/blob/d4f8eb89368cdc47a7f79cf615880dbdbe1dbaf1/stacks/defaults/pbme-uds-pkg/dbeaver-external-secrets-adapter.yaml),
+[Oracle override](https://gitlab.sonic.mil/project-blue/defense-unicorns/shipmates/pbme/mission-inf/-/blob/d4f8eb89368cdc47a7f79cf615880dbdbe1dbaf1/stacks/deploy/mission-apps/mswp/deployment/deployment_defaults.yaml),
+[staging exclusion](https://gitlab.sonic.mil/project-blue/defense-unicorns/shipmates/pbme/mission-inf/-/blob/d4f8eb89368cdc47a7f79cf615880dbdbe1dbaf1/stacks/deploy/mission-apps/mswp/deployment/mswp-stg.yaml).

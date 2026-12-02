@@ -10,15 +10,20 @@ the same namespace. The reference DBeaver repository is never modified.
 
 The six existing Zarf variables and connection/Secret/network map shapes are preserved. See
 [configuration and compatibility boundaries](docs/configuration.md) before substituting an artifact.
-The scaffold-selected Next bundle remains HCL. To use the existing non-secret YAML
+See the [Mission Inf deployment comparison](docs/database-parity.md#mission-inf-deployment-fit)
+for RDS TLS settings and integration gaps. The scaffold-selected Next bundle remains HCL.
+To use the existing non-secret YAML
 `variables.dbeaver` block without editing it (Node required):
 
 ```bash
 uds run deploy-dbeaver-config --with config=/path/to/uds-config.yaml --no-progress
 ```
 
-The adapter translates its six variables into a temporary Next config and invokes the canonical
-deploy task. Direct HCL and Zarf variable inputs remain available.
+The adapter translates the package variables into a temporary Next config and invokes the canonical
+deploy task. It maps matching PostgreSQL TLS egress rules to verified client TLS and defaults to
+Core CA trust, while leaving explicit settings intact. Older external-secrets provisioning variables
+are ignored; the separate secrets adapter still supplies the credentials. Direct HCL and Zarf
+variable inputs remain available.
 
 The baseline test bundle uses DBeaver's exact published PostgreSQL and Oracle dependencies, including
 PostgreSQL 16 and Oracle 23.26.3.0, original targets and unseeded database state. See

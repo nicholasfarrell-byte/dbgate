@@ -25,7 +25,13 @@ bundle is preserved rather than migrating back to legacy YAML. Reuse the six leg
 as top-level scalar variables in its consumer config. The checked-in HCL demonstrates this, including
 multiline YAML strings. The `deploy-dbeaver-config` task accepts the existing YAML `variables.dbeaver` block unchanged,
 performs this format translation in a temporary mode-0600 file, calls `deploy:test-bundle`, and removes
-the temporary file. It accepts only the existing six string variables and never prints their values.
+the temporary file. It forwards the six package string variables and ignores the five older
+external-secrets provisioning variables, which belong to the separate secrets adapter. It never
+prints their values. For PostgreSQL connections without an explicit SSL mode, an exact host/port
+match to a `remoteProtocol: TLS` egress rule adds `sslmode: verify-full` and defaults an omitted
+`USE_UDS_TRUST_BUNDLE` to `"true"`. Explicit SSL modes and trust choices remain unchanged.
+Direct HCL/Zarf/Helm inputs still require explicit TLS settings. Run adapter regression checks with
+`node --test tasks/deploy-dbeaver-config.test.mjs`.
 Node is required for this adapter. Package/bundle source selection still changes to the DbGate artifact;
 CloudBeaver APIs and state are not interchangeable.
 
