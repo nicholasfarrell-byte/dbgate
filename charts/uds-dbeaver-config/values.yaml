@@ -1,0 +1,39 @@
+# Copyright 2026 Defense Unicorns
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Defense-Unicorns-Commercial
+
+domain: "###ZARF_VAR_DOMAIN###"
+
+
+# Annotations for the DBeaver tile in UDS Portal
+annotations: {}
+  # portal.uds.dev/title: ""
+  # portal.uds.dev/icon: ""
+
+# Required network allow policies for each database connections - Example included below for Oracle and Postgres connections
+dbNetworkAllow: {}
+  # oracle:
+  #   remoteNamespace: oracle-db
+  #   remoteSelector: # selector labels for target pods
+  #     app.kubernetes.io/name: oracle-db
+  #   port: 1521
+  #   description: "Allow DBeaver to Oracle DB connection"
+  # postgres:
+  #   remoteNamespace: postgres
+  #   remoteSelector: # selector labels for target pods
+  #     cluster-name: pg-cluster
+  #   port: 5432
+  #   description: "Allow DBeaver to PostgreSQL connection"
+  # postgres-rds:
+  #   remoteHost: "my-database.abc123.us-east-1.rds.amazonaws.com"
+  #   remoteProtocol: TLS
+  #   port: 5432
+  #   description: "Allow DBeaver to PostgreSQL connection on RDS"
+
+# Support for custom `network.allow` entries on the Package CR
+additionalNetworkAllow: []
+
+# List of Keycloack groups to enabled for SSO with Keycloak
+keycloakAppGroups: []
+
+# Use the UDS trust bundle instead of the JVM's default CA certificates.
+useUDSTrustBundle: false

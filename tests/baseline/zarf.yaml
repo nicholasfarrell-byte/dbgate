@@ -1,0 +1,12 @@
+kind: ZarfPackageConfig
+metadata:
+  name: dbgate-test-support
+  version: dev
+components:
+  - name: oracle-test-secret
+    required: true
+    charts:
+      - name: dbgate-test-support
+        namespace: dbeaver-dev-appteam1
+        version: 0.1.0
+        localPath: chart

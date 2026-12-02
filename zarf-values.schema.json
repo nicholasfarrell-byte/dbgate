@@ -1,0 +1,153 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "properties": {
+    "dbeaver": {
+      "properties": {
+        "config": {
+          "properties": {
+            "dataSources": {
+              "properties": {
+                "connections": {
+                  "type": "object"
+                },
+                "folders": {
+                  "properties": {},
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
+        "image": {
+          "properties": {
+            "pullPolicy": {
+              "type": "string"
+            },
+            "repository": {
+              "type": "string"
+            },
+            "tag": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "podSecurityContext": {
+          "properties": {
+            "fsGroup": {
+              "type": "number"
+            },
+            "runAsGroup": {
+              "type": "number"
+            },
+            "runAsNonRoot": {
+              "type": "boolean"
+            },
+            "runAsUser": {
+              "type": "number"
+            },
+            "seccompProfile": {
+              "properties": {
+                "type": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
+        "resources": {
+          "properties": {
+            "limits": {
+              "properties": {
+                "cpu": {
+                  "type": "string"
+                },
+                "memory": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "requests": {
+              "properties": {
+                "cpu": {
+                  "type": "string"
+                },
+                "memory": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
+        "securityContext": {
+          "properties": {
+            "allowPrivilegeEscalation": {
+              "type": "boolean"
+            },
+            "capabilities": {
+              "properties": {
+                "drop": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "readOnlyRootFilesystem": {
+              "type": "boolean"
+            },
+            "runAsNonRoot": {
+              "type": "boolean"
+            },
+            "runAsUser": {
+              "type": "number"
+            }
+          },
+          "type": "object"
+        },
+        "useUDSTrustBundle": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "uds-dbeaver-config": {
+      "properties": {
+        "additionalNetworkAllow": {
+          "type": "array"
+        },
+        "annotations": {
+          "properties": {},
+          "type": "object"
+        },
+        "dbNetworkAllow": {
+          "type": "object"
+        },
+        "domain": {
+          "type": "string"
+        },
+        "keycloakAppGroups": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "useUDSTrustBundle": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "type": "object"
+}

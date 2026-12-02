@@ -1,0 +1,34 @@
+kind: ZarfPackageConfig
+metadata:
+  name: dbgate-common
+components:
+  - name: dbeaver
+    required: true
+    charts:
+      - name: uds-dbeaver-config
+        namespace: dbeaver
+        version: 0.1.0
+        localPath: ../charts/uds-dbeaver-config
+        valuesFiles: [../values/common-uds-values.yaml]
+        values:
+          - sourcePath: .uds-dbeaver-config
+            targetPath: .
+      - name: dbeaver
+        namespace: dbeaver
+        version: 0.1.0
+        localPath: ../charts/dbeaver
+        valuesFiles: [../values/common-values.yaml]
+        values:
+          - sourcePath: .dbeaver
+            targetPath: .
+    actions:
+      onDeploy:
+        after:
+          - description: Wait for the DBeaver-compatible UDS Package
+            wait:
+              cluster:
+                kind: Package
+                name: dbeaver
+                namespace: dbeaver
+                condition: "'{.status.phase}'=Ready"
+            maxTotalSeconds: 300

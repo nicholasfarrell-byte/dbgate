@@ -1,0 +1,49 @@
+kind: ZarfPackageConfig
+metadata:
+  name: dbgate
+  description: Experimental DbGate CE with the DBeaver UDS configuration interface
+  version: dev
+  annotations:
+    dev.uds.title: DbGate Community Edition
+values:
+  files: [zarf-values.yaml]
+  schema: zarf-values.schema.json
+variables:
+  - name: USE_UDS_TRUST_BUNDLE
+    default: "false"
+    pattern: "^(true|false)$"
+    description: "Use the UDS trust bundle instead of Node default CA certificates"
+  - name: ADDITIONAL_NETWORK_ALLOW
+    default: "[]"
+    description: "Additional network allow rules for unanticipated scenarios (YAML array format). Ref: https://docs.defenseunicorns.com/core/concepts/core-features/networking/#how-application-traffic-flows"
+  - name: DOMAIN
+    default: "uds.dev"
+  - name: DATASOURCE_CONNECTIONS
+    default: ""
+    description: "Map of database connections as defined in dbeaver's chart values.yaml file"
+    autoIndent: true
+  - name: DB_NETWORK_POLICIES
+    default: ""
+    description: "Map of network policy maps for DB Egress for Package CR in uds-dbeaver-config chart"
+    autoIndent: true
+  - name: KEYCLOAK_APP_GROUPS
+    description: "Array of Keycloak groups to be used for App auth"
+    autoIndent: true
+    default: |
+      - "/UDS Core/Admin"
+components:
+  - name: dbeaver
+    required: true
+    import:
+      path: common
+    only:
+      flavor: upstream
+    charts:
+      - name: dbeaver
+        valuesFiles: [values/upstream-values.yaml]
+    images:
+      - docker.io/dbgate/dbgate:7.3.7
+    imageArchives:
+      - path: build/sbom.tar
+        images:
+          - zarf.internal/sbom/dbgate:7.3.7

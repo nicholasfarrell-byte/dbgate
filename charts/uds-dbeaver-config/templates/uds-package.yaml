@@ -1,0 +1,79 @@
+# Copyright 2025-2026 Defense Unicorns
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Defense-Unicorns-Commercial
+
+{{- $nsSuffix := "" -}}
+{{- if ne .Release.Namespace "dbeaver" -}}
+  {{- $nsSuffix = printf "-%s" (trimPrefix "-" (trimPrefix "dbeaver" .Release.Namespace)) -}}
+{{- end -}}
+---
+apiVersion: uds.dev/v1alpha1
+kind: Package
+metadata:
+  name: dbeaver
+  namespace: {{ .Release.Namespace }}
+spec:
+  {{- if .Values.useUDSTrustBundle }}
+  caBundle:
+    configMap:
+      name: uds-trust-bundle
+      key: ca-bundle.pem
+      labels:
+        uds.dev/pod-reload: "true"
+      annotations:
+        uds.dev/pod-reload-selector: "app=dbeaver"
+  {{- end }}
+  sso:
+    - name: DbGate Login
+      clientId: uds-package-dbeaver-{{ .Release.Namespace }}
+      redirectUris:
+        - "https://dbeaver{{ $nsSuffix }}.admin.{{ .Values.domain }}/oauth2/callback"
+      # Enable authservice protection
+      # DbGate API and SSE use this same protected route; no policy exclusions.
+      enableAuthserviceSelector:
+        app: dbeaver
+      secretConfig:
+        labels:
+          uds.dev/pod-reload: "true"
+        annotations:
+          uds.dev/pod-reload-selector: 'app=dbeaver'
+      {{- with .Values.keycloakAppGroups }}
+      groups:
+        anyOf:
+          {{- range . }}
+          - {{ . }}
+          {{- end }}
+      {{- end }}
+  # Customize network policies and expose services via istio
+  network:
+    serviceMesh:
+      mode: ambient
+    expose:
+      - service: dbeaver
+        selector:
+          app: dbeaver
+        gateway: admin
+        host: dbeaver{{ $nsSuffix }}
+        port: 8978
+        annotations:
+          {{- toYaml .Values.annotations | nindent 10 }}
+    allow:
+      - direction: Ingress
+        remoteGenerated: IntraNamespace
+        description: "Waypoint to DBeaver intra-namespace"
+
+      - direction: Egress
+        remoteGenerated: IntraNamespace
+
+      {{- if .Values.dbNetworkAllow }}
+      {{ range .Values.dbNetworkAllow }}
+      - direction: Egress
+        selector:
+          app: dbeaver
+        {{- toYaml . | nindent 8 }}
+      {{ end }}
+      {{- end }}
+
+      # Custom rules for unanticipated scenarios
+      {{- with .Values.additionalNetworkAllow }}
+      {{ toYaml . | nindent 6 }}
+      {{- end }}

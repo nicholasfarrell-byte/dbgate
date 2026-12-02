@@ -1,0 +1,14 @@
+*.tar.zst
+*.tar.gz
+.cache/
+node_modules/
+.playwright/
+test-results/
+playwright-report/
+.local/
+.ai/
+*.log
+__pycache__/
+build/
+/uds
+/zarf

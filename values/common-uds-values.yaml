@@ -1,0 +1,15 @@
+# Copyright 2025 Defense Unicorns
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Defense-Unicorns-Commercial
+
+# Values common to all flavors for the UDS Package CR chart.
+# Set at deploy time via Zarf variables.
+
+useUDSTrustBundle: ###ZARF_VAR_USE_UDS_TRUST_BUNDLE###
+
+additionalNetworkAllow: ###ZARF_VAR_ADDITIONAL_NETWORK_ALLOW###
+
+dbNetworkAllow:
+  ###ZARF_VAR_DB_NETWORK_POLICIES###
+
+keycloakAppGroups:
+  ###ZARF_VAR_KEYCLOAK_APP_GROUPS###

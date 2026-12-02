@@ -1,0 +1,5 @@
+apiVersion: v2
+name: dbeaver
+version: 0.1.0
+appVersion: 7.3.7
+description: Original DbGate CE chart implementing the DBeaver package interface

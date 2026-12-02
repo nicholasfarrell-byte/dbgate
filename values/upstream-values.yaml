@@ -1,0 +1,3 @@
+image:
+  repository: docker.io/dbgate/dbgate
+  tag: 7.3.7

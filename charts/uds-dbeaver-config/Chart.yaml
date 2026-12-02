@@ -1,0 +1,4 @@
+apiVersion: v2
+name: uds-dbeaver-config
+version: 0.1.0
+description: DBeaver-compatible UDS configuration for the DbGate experiment

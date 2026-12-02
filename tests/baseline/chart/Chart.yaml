@@ -1,0 +1,5 @@
+apiVersion: v2
+name: dbgate-test-support
+description: Reference Oracle credentials supplied only through a Kubernetes Secret
+type: application
+version: 0.1.0

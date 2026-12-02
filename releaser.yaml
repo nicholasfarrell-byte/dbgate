@@ -1,0 +1,4 @@
+flavors:
+  - name: upstream
+    # renovate-uds: datasource=docker depName=dbgate/dbgate
+    version: 7.3.7-uds.0

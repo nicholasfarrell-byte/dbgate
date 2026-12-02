@@ -1,0 +1,14 @@
+uds-postgres-config:
+  postgresql:
+    enabled: true
+    teamId: dbeaver
+    volume:
+      size: 100Mi
+    numberOfInstances: 1
+    users:
+      dbeaver-dev-appteam1.user: []
+    databases:
+      db: dbeaver
+    version: '16'
+    ingress:
+    - remoteNamespace: dbeaver-dev-appteam1

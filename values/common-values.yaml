@@ -1,0 +1,12 @@
+# Copyright 2025 Defense Unicorns
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Defense-Unicorns-Commercial
+
+# Values common to all flavors for the DBeaver chart.
+# Connections are set at deploy time via the DATASOURCE_CONNECTIONS Zarf variable.
+
+useUDSTrustBundle: ###ZARF_VAR_USE_UDS_TRUST_BUNDLE###
+
+config:
+  dataSources:
+    connections:
+      ###ZARF_VAR_DATASOURCE_CONNECTIONS###

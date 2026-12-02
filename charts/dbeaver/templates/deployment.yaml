@@ -1,0 +1,150 @@
+{{- $connections := (include "dbgate.connections" . | fromJson).items }}
+{{- $ids := list }}
+{{- $permissions := list "~admin/connections" "~all-connections" "~connections/*" "~plugins/install" }}
+{{- range $connections }}
+{{- $ids = append $ids .id }}
+{{- $permissions = append $permissions (printf "connections/%s" .id) }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dbeaver
+  labels:
+    app: dbeaver
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dbeaver
+  template:
+    metadata:
+      annotations:
+        checksum/connections: {{ include "dbgate.connections" . | sha256sum }}
+      labels:
+        app: dbeaver
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: dbeaver
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # The upstream wrapper modifies /etc/hosts; start its unchanged Node bundle directly.
+          command: [node, bundle.js, --listen-api]
+          workingDir: /home/dbgate-docker
+          ports:
+            - name: http
+              containerPort: 3000
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            - name: HOME
+              value: /workspace
+            - name: WORKSPACE_DIR
+              value: /workspace
+            - name: SKIP_ALL_AUTH
+              value: "true"
+            - name: SHELL_CONNECTION
+              # Upstream checks string presence, so "false" would enable this feature.
+              value: ""
+            - name: SHELL_SCRIPTING
+              value: ""
+            - name: USAGE_ANALYTICS
+              value: "false"
+            {{- if .Values.useUDSTrustBundle }}
+            # Replace default roots with the same Core CA set used by DBeaver.
+            - name: NODE_OPTIONS
+              value: --use-openssl-ca
+            - name: NODE_EXTRA_CA_CERTS
+              value: /etc/uds/ca-bundle.pem
+            - name: SSL_CERT_FILE
+              value: /etc/uds/ca-bundle.pem
+            - name: SSL_CERT_DIR
+              value: /etc/uds
+            {{- end }}
+            - name: CONNECTIONS
+              value: {{ join "," $ids | quote }}
+            - name: PERMISSIONS
+              value: {{ join "," $permissions | quote }}
+            {{- range $connections }}
+            - name: LABEL_{{ .id }}
+              value: {{ .label | quote }}
+            - name: ENGINE_{{ .id }}
+              value: {{ printf "%s@dbgate-plugin-%s" .engine .engine | quote }}
+            - name: SERVER_{{ .id }}
+              value: {{ .server | quote }}
+            - name: PORT_{{ .id }}
+              value: {{ .port | quote }}
+            {{- if eq .engine "postgres" }}
+            - name: DATABASE_{{ .id }}
+              value: {{ .database | quote }}
+            {{- else if .schema }}
+            - name: DATABASE_{{ .id }}
+              value: {{ .schema | quote }}
+            {{- end }}
+            {{- if .readOnly }}
+            - name: READONLY_{{ .id }}
+              value: "true"
+            {{- end }}
+            - name: USER_{{ .id }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "credentials.secretName is required" .credentials.secretName | quote }}
+                  key: {{ required "credentials.usernameKey is required" .credentials.usernameKey | quote }}
+            - name: PASSWORD_{{ .id }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .credentials.secretName | quote }}
+                  key: {{ required "credentials.passwordKey is required" .credentials.passwordKey | quote }}
+            {{- if and (eq .engine "postgres") .tls }}
+            - name: USE_SSL_{{ .id }}
+              value: "true"
+            - name: SSL_REJECT_UNAUTHORIZED_{{ .id }}
+              value: "true"
+            {{- if $.Values.useUDSTrustBundle }}
+            - name: SSL_CA_FILE_{{ .id }}
+              value: /etc/uds/ca-bundle.pem
+            {{- end }}
+            {{- else if eq .engine "oracle" }}
+            - name: URL_{{ .id }}
+              value: {{ printf "(DESCRIPTION=(ADDRESS=(PROTOCOL=%s)(HOST=%s)(PORT=%v))(CONNECT_DATA=(SERVICE_NAME=%s))%s)" (ternary "TCPS" "TCP" .tls) .server .port .database (ternary "(SECURITY=(SSL_SERVER_DN_MATCH=YES))" "" .tls) | quote }}
+            {{- end }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+          livenessProbe:
+            tcpSocket:
+              port: http
+          volumeMounts:
+            - name: workspace
+              mountPath: /workspace
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.useUDSTrustBundle }}
+            - name: uds-ca
+              mountPath: /etc/uds
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: workspace
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        {{- if .Values.useUDSTrustBundle }}
+        - name: uds-ca
+          configMap:
+            name: uds-trust-bundle
+            optional: true
+        {{- end }}

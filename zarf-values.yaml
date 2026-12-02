@@ -1,0 +1,4 @@
+# Same chart-level interface as existing DBeaver bundle overrides.
+# The six legacy Zarf variables remain supported as well.
+dbeaver: {}
+uds-dbeaver-config: {}

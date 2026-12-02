@@ -1,0 +1,68 @@
+includes:
+  - test: ./tasks/test.yaml
+  - create: https://raw.githubusercontent.com/defenseunicorns/uds-common/v1.34.1/tasks/create.yaml
+  - deploy: https://raw.githubusercontent.com/defenseunicorns/uds-common/v1.34.1/tasks/deploy.yaml
+  - lint: https://raw.githubusercontent.com/defenseunicorns/uds-common/v1.34.1/tasks/lint.yaml
+  - setup: https://raw.githubusercontent.com/defenseunicorns/uds-common/v1.34.1/tasks/setup.yaml
+variables:
+  - name: NEXT_MODE
+    default: "true"
+  - name: TEST_NAMESPACE
+    default: dbeaver-dev-appteam1
+  - name: BASE_URL
+    default: https://dbeaver-dev-appteam1.admin.uds.dev
+tasks:
+  - name: default
+    description: Build, set up a disposable UDS cluster, deploy and test like DBeaver
+    actions:
+      - task: create-dev-package
+      - task: setup:k3d-test-cluster
+        with:
+          use_checkpoint: "false"
+      - task: create-deploy-test-bundle
+  - name: create-dev-package
+    actions:
+      - cmd: uds zarf package create tests/baseline --skip-sbom --confirm
+      - task: create:package
+        with:
+          options: --skip-sbom
+          cpe: cpe:2.3:a:dbgate:dbgate:*:*:*:*:*:*:*:*
+  - name: create-deploy-test-bundle
+    description: DBeaver baseline dependencies, trust setup, synthetic SSO user and functional tests
+    actions:
+      - cmd: uds zarf package create tests/baseline --skip-sbom --confirm
+      - task: create:package
+        with:
+          cpe: cpe:2.3:a:dbgate:dbgate:*:*:*:*:*:*:*:*
+      - task: test:sbom
+        with:
+          image: dbgate
+          cpe: cpe:2.3:a:dbgate:dbgate:*:*:*:*:*:*:*:*
+      - task: create:test-bundle
+      - task: test:setup-trust-bundle
+      - task: deploy:test-bundle
+        with:
+          next_config: tests/config.uds.hcl
+      - task: setup:create-doug-user
+        with:
+          keycloak_group: UDS Core/Admin
+      - task: test:all
+  - name: dev
+    description: Build and deploy to the existing cluster
+    actions:
+      - task: create-dev-package
+      - task: create:test-bundle
+      - task: test:setup-trust-bundle
+      - task: deploy:test-bundle
+        with:
+          next_config: tests/config.uds.hcl
+  - name: deploy-dbeaver-config
+    description: Deploy using an unchanged DBeaver variables.dbeaver YAML block
+    inputs:
+      config:
+        description: Path to the existing non-secret uds-config.yaml
+        required: true
+    actions:
+      - env:
+          - DBEAVER_CONFIG=${{ .inputs.config }}
+        cmd: node tasks/deploy-dbeaver-config.mjs "$DBEAVER_CONFIG"

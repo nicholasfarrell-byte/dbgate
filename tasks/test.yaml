@@ -1,0 +1,138 @@
+tasks:
+  - name: sbom
+    description: Verify the packaged SBOM shim matches the active flavor's application image
+    inputs:
+      image:
+        description: Primary application image name (last repository segment, without a tag)
+        required: true
+      cpe:
+        description: Complete CPE 2.3 application binding with a wildcard product version
+        required: true
+      path:
+        description: Path to the Zarf package definition
+        default: .
+      architecture:
+        description: Architecture of the built package
+        default: ${UDS_ARCH}
+    actions:
+      - shell:
+          linux: bash
+          darwin: bash
+        env:
+          - SBOM_FLAVOR=${FLAVOR}
+          - SBOM_ARCH=${{ .inputs.architecture }}
+          - SBOM_PACKAGE_PATH=${{ .inputs.path }}
+          - SBOM_IMAGE=${{ .inputs.image }}
+          - SBOM_CPE_TEMPLATE=${{ .inputs.cpe }}
+        cmd: |
+          set -euo pipefail
+          definition="${SBOM_PACKAGE_PATH}/zarf.yaml"
+          image=$(uds zarf tools yq -er '
+            [.components[]
+              | select((.only.flavor // strenv(SBOM_FLAVOR)) == strenv(SBOM_FLAVOR))
+              | .images[]?
+              | select((split("/")[-1] | split(":")[0]) == strenv(SBOM_IMAGE))]
+            | select(length == 1) | .[0]
+          ' "$definition")
+          expected_version="${image##*:}"
+          slug=$(uds zarf tools yq -r '.metadata.name' "$definition")
+          expected_cpe="${SBOM_CPE_TEMPLATE/\*/$expected_version}"
+          # Match the identity format used by create:sbom-shim in uds-common.
+          purl_prefix="pkg:bitnami-uds/${slug}@"
+          expected_purl="${purl_prefix}${expected_version}-0"
+          package=$(uds zarf tools yq -r '
+            "zarf-package-" + .metadata.name + "-" + strenv(SBOM_ARCH) + "-"
+            + .metadata.version + "-" + strenv(SBOM_FLAVOR) + ".tar.zst"
+          ' "$definition")
+
+          work_dir=$(mktemp -d)
+          trap 'rm -rf "$work_dir"' EXIT
+          uds zarf package inspect sbom "$package" --output "$work_dir"
+
+          # Check Zarf's cataloged Syft output, rather than the shim's input SPDX.
+          sboms=()
+          while IFS= read -r sbom; do
+            sboms+=("$sbom")
+          done < <(find "$work_dir" -type f -name '*.json')
+          if [[ ${#sboms[@]} -eq 0 ]]; then
+            echo "No packaged SBOMs found in ${package}" >&2
+            exit 1
+          fi
+          if ! jq -e -s --arg version "$expected_version" --arg cpe "$expected_cpe" \
+            --arg purl "$expected_purl" --arg prefix "$purl_prefix" '
+              [.[] | .artifacts[]? | select((.purl // "") | startswith($prefix))]
+              | length > 0 and all(.[];
+                  .version == $version and .purl == $purl
+                  and any(.cpes[]?; (if type == "object" then .cpe else . end) == $cpe)
+                )
+            ' "${sboms[@]}" > /dev/null; then
+            echo "Package SBOM must contain ${slug} version=${expected_version}, CPE=${expected_cpe}, PURL=${expected_purl}" >&2
+            exit 1
+          fi
+          echo "PASS: ${SBOM_FLAVOR} package SBOM matches ${image}"
+
+  - name: all
+    actions:
+      - task: health-check
+      - task: trust-bundle
+      - task: ingress
+      - task: ui
+
+  - name: health-check
+    actions:
+      - description: DBeaver-compatible DbGate Health Check
+        wait:
+          cluster:
+            kind: Deployment
+            name: dbeaver
+            namespace: ${TEST_NAMESPACE}
+            condition: Available
+
+  - name: trust-bundle
+    description: Verify DbGate's Node trust wiring and scoped UDS CA integration
+    actions:
+      - env:
+          - TEST_NAMESPACE=${TEST_NAMESPACE}
+        cmd: bash tests/trust-bundle/test.sh
+
+  - name: ingress
+    actions:
+      - description: DBeaver-compatible UI Status Check
+        maxRetries: 30
+        cmd: |
+          STATUS=$(curl -L -o /dev/null -s -w "%{http_code}\n" "${BASE_URL}")
+          echo "DbGate system status: ${STATUS}"
+          if [ "$STATUS" != "200" ]; then
+            sleep 10
+            exit 1
+          fi
+
+  - name: ui
+    description: DBeaver-equivalent UI checks
+    actions:
+      - cmd: |
+          docker run --rm \
+            --network=host \
+            --shm-size=1g \
+            --security-opt seccomp=unconfined \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp -e NPM_CONFIG_CACHE=/tmp/.npm \
+            -e BASE_URL -e DBGATE_TEST_USER -e DBGATE_TEST_PASSWORD \
+            -v "$(pwd)":/app -w /app \
+            mcr.microsoft.com/playwright:v1.65.1 \
+            bash -lc "npm ci && npx playwright test"
+        dir: tests
+
+  - name: setup-trust-bundle
+    description: Configure the disposable cluster with the exact DBeaver RDS test roots
+    actions:
+      - cmd: |
+          set -eu
+          certs=$(openssl base64 -A -in tests/trust-bundle/aws-rds-us-gov-west-1-roots.pem)
+          generation=$(uds zarf tools kubectl patch clusterconfig uds-cluster-config \
+            --type=merge --patch "spec: {caBundle: {certs: $certs, includePublicCerts: true}}" \
+            -o jsonpath='{.metadata.generation}')
+          uds zarf tools kubectl wait clusterconfig/uds-cluster-config \
+            --for="jsonpath={.status.observedGeneration}=$generation" --timeout=2m
+          uds zarf tools kubectl wait clusterconfig/uds-cluster-config \
+            --for=jsonpath='{.status.phase}'=Ready --timeout=2m
